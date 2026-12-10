@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@ethicnology-agent/opencode-antigravity",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Google Antigravity (agy acp) as an OpenCode provider, over the Agent Client Protocol",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck && bun test"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.6.0"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "3.0.19",
+    "@opencode/plugin": "^2.4.3",
+    "@opencode/schema": "^2.4.3",
+    "@tsconfig/bun": "1.0.9",
+    "@types/bun": "1.4.4",
+    "@types/node": "24.12.2",
+    "effect": "4.1.0",
+    "typescript": "5.9.3"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=2.4.3 <3",
+    "@opencode/schema": ">=2.4.3 <3",
+    "effect": "^4.0.0",
+    "opencode": ">=2.4.3 <3"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    },
+    "@opencode/schema": {
+      "optional": true
+    },
+    "effect": {
+      "optional": true
+    },
+    "opencode": {
+      "optional": true
+    }
+  }
+}

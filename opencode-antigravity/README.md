@@ -26,7 +26,7 @@ Then enable the plugin in OpenCode's configuration. `plugins` takes a package sp
 }
 ```
 
-The plugin declares no global install and needs no `opencode` configuration beyond that entry. The provider appears as `Google Antigravity` (id `antigravity`, provider package `aisdk:@opencode/antigravity`). Its models are read from the CLI: the plugin asks for them at startup when `agy` is installed, and remembers the list in plugin storage, so models are listed on later starts without running the CLI.
+The plugin declares no global install and needs no `opencode` configuration beyond that entry. The provider appears as `Google Antigravity` (id `antigravity`, provider package `aisdk:@opencode/antigravity`). Its models are read from the CLI: the plugin waits for discovery at startup when `agy` is installed, so a model is routable on the first cold-cache invocation, and remembers the list in plugin storage as a fallback if a later discovery fails.
 
 ## How it works
 
@@ -50,10 +50,10 @@ The agent is a coding agent with its own tools, its own context and its own hist
 
 ## Limits
 
-- The checked-in tests do not start `agy`, sign in, or call Google. A separate smoke test with the official `agy` 1.5.28 and an isolated empty home verified this client's ACP initialization and the expected `Authentication required` response from `session/new`; authenticated model discovery and a real turn remain unverified.
-- Loading was checked structurally with the host's own loader (`Host.resolve` then `Host.load` against this directory), not by running OpenCode with this plugin enabled: no OpenCode configuration was changed.
+- The checked-in tests use a fake ACP agent: they do not start the real `agy`, sign in, or call Google. Separate smoke tests with the official `agy` 1.5.28 verified signed-out initialization and its expected `Authentication required` response, then authenticated discovery, `session/set_model`, resume, a direct `ACP_OK` turn, and the model's 1,048,576-token context window.
+- Loading was checked structurally with the host's own loader (`Host.resolve` then `Host.load`), and with OpenCode 2.4.3 in an isolated configuration. A cold-cache `opencode run --standalone --model antigravity/gemini-4-neon#high` completed with the exact response `ACP_OK`; the active OpenCode configuration was not changed.
 - The model list needs a signed-in CLI. An unauthenticated `session/new` fails, and the plugin keeps the remembered list rather than learning models from a failed session.
-- Discovery and switching retain the PR's `models` response field and `session/set_model` extension. The isolated signed-out probe could not validate those operations, or the interaction with current ACP `configOptions`, against an authenticated account.
+- Discovery and switching retain the PR's `models` response field and `session/set_model` extension. Both were verified against the authenticated CLI, whose current response also carries `configOptions`; the plugin deliberately ignores that duplicate configuration representation.
 - Images are forwarded only when the agent advertises `promptCapabilities.image`; otherwise the attachment is replaced by a note that the agent cannot take images.
 - The CLI is `agy` on `PATH`. The upstream specification on the PR mentions an `OPENCODE_ANTIGRAVITY_PATH` override, but the copied revision does not read it and this port keeps the copied behaviour.
 - Titles and summaries are asked of a fresh conversation, so they see only that request's text. The alternative reported upstream on the PR forwards the session transcript, which this plugin does not do.

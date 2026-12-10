@@ -299,7 +299,7 @@ export function toPermission(request: RequestPermissionRequest): Omit<Permission
   const action = ACTIONS[kind] ?? "antigravity"
   const paths = (call.locations ?? []).map((location) => location.path).filter((path) => path.length > 0)
   const command = kind === "execute" ? commandOf(call.rawInput) : undefined
-  const resources = paths.length > 0 ? paths : command !== undefined ? [command] : call.title ? [call.title] : ["*"]
+  const resources = command !== undefined ? [command] : paths.length > 0 ? paths : call.title ? [call.title] : ["*"]
   return {
     action,
     resources,
@@ -322,15 +322,19 @@ const ACTIONS: Record<string, string> = {
   edit: "edit",
   delete: "edit",
   move: "edit",
-  execute: "bash",
+  execute: "shell",
   fetch: "webfetch",
 }
 
 function commandOf(input: unknown) {
   if (typeof input !== "object" || input === null) return undefined
-  const command = (input as { command?: unknown }).command
-  if (typeof command === "string" && command.length > 0) return command
-  if (Array.isArray(command) && command.every((part) => typeof part === "string")) return command.join(" ")
+  const fields = input as { command?: unknown; CommandLine?: unknown }
+  for (const command of [fields.CommandLine, fields.command]) {
+    if (typeof command === "string" && command.length > 0) return command
+    if (Array.isArray(command) && command.length > 0 && command.every((part) => typeof part === "string")) {
+      return command.join(" ")
+    }
+  }
   return undefined
 }
 

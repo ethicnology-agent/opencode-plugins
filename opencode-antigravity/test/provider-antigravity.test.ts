@@ -333,9 +333,30 @@ describe("AntigravitySession permissions", () => {
     )
     expect(edit).toMatchObject({ action: "edit", resources: ["/repo/a.ts"] })
     const shell = AntigravitySession.toPermission(
+      permissionRequest({ kind: "execute", title: "run", rawInput: { CommandLine: "git status" } }),
+    )
+    expect(shell).toMatchObject({ action: "shell", resources: ["git status"] })
+    const arrayCommand = AntigravitySession.toPermission(
       permissionRequest({ kind: "execute", title: "run", rawInput: { command: ["git", "status"] } }),
     )
-    expect(shell).toMatchObject({ action: "bash", resources: ["git status"] })
+    expect(arrayCommand).toMatchObject({ action: "shell", resources: ["git status"] })
+    const commandWithLocation = AntigravitySession.toPermission(
+      permissionRequest({
+        kind: "execute",
+        title: "run",
+        rawInput: { CommandLine: "git status" },
+        locations: [{ path: "/repo" }],
+      }),
+    )
+    expect(commandWithLocation).toMatchObject({ action: "shell", resources: ["git status"] })
+    const completeCommand = AntigravitySession.toPermission(
+      permissionRequest({
+        kind: "execute",
+        title: "run",
+        rawInput: { command: [], CommandLine: "git status --short" },
+      }),
+    )
+    expect(completeCommand).toMatchObject({ action: "shell", resources: ["git status --short"] })
     expect(AntigravitySession.toPermission(permissionRequest({ kind: "search", title: "find" }))).toMatchObject({
       action: "grep",
       resources: ["find"],
@@ -505,7 +526,7 @@ describe("AntigravitySession", () => {
       {
         assert: async (check) => {
           checks.push(check)
-          return check.action !== "bash"
+          return check.action !== "shell"
         },
       },
       async (cli, sessionId) => {
@@ -518,7 +539,7 @@ describe("AntigravitySession", () => {
     await session.run(turn("ses_a"), () => {}, signal)
     expect(checks.map((check) => [check.sessionID, check.agent, check.action])).toEqual([
       ["ses_a", "build", "edit"],
-      ["ses_a", "build", "bash"],
+      ["ses_a", "build", "shell"],
     ])
     expect(answers).toEqual([
       { outcome: { outcome: "selected", optionId: "allow" } },

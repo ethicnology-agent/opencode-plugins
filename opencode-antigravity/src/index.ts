@@ -41,6 +41,16 @@ export const make = define({
     })
     yield* Effect.addFinalizer(() => Effect.promise(() => session.close()))
 
+    // OpenCode selects a session's model only after every plugin's effect has returned. Discover the
+    // models before registering the provider, rather than letting a background refresh lose that race.
+    // A failed discovery keeps the remembered catalog, and a released refresh never leaves the CLI running.
+    const installed = yield* Effect.promise(() => which("agy").catch(() => undefined))
+    if (installed !== undefined) {
+      yield* Effect.tryPromise(() => session.refresh({ release: true })).pipe(
+        Effect.catch((error) => Effect.logWarning("Antigravity: could not list the models", error)),
+      )
+    }
+
     yield* AntigravityProvider.register(ctx, session.groups)
     yield* AntigravityAISDK.register(ctx, session)
     yield* AntigravitySessionHooks.register(ctx)
@@ -56,16 +66,6 @@ export const make = define({
         return Effect.promise(() => session.steer(event.data.sessionID, item.payload.text))
       }),
       Effect.forkScoped({ startImmediately: true }),
-    )
-
-    // The CLI is asked for the models at every start, since the cached list goes stale when its account
-    // changes, and a model missing from it could never start the turn that would update it. Only when
-    // it is installed, so a machine without it logs nothing.
-    const installed = yield* Effect.promise(() => which("agy").catch(() => undefined))
-    if (installed === undefined) return
-    yield* Effect.tryPromise(() => session.refresh({ release: true })).pipe(
-      Effect.catch((error) => Effect.logWarning("Antigravity: could not list the models", error)),
-      Effect.forkScoped,
     )
   }),
 })

@@ -4,7 +4,7 @@ import type { Context } from "@opencode/plugin/effect/plugin"
 import type { ProviderEditor, ProviderRecord } from "@opencode/plugin/effect/provider"
 import { Model } from "@opencode/schema/model"
 import { Provider } from "@opencode/schema/provider"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -347,6 +347,51 @@ describe("AntigravityRuntime", () => {
 })
 
 describe("Antigravity plugin module", () => {
+  it("discovers the models before activation completes on a cold cache", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "antigravity-plugin-"))
+    const previousPath = process.env.PATH
+    try {
+      const cli = path.join(directory, "agy")
+      const fixture = path.join(import.meta.dir, "fixtures", "fake-acp-agent.js")
+      await writeFile(cli, `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "$@"\n`)
+      await chmod(cli, 0o755)
+      process.env.PATH = `${directory}:${previousPath ?? ""}`
+
+      const added: Array<{ info: Provider.Info; models: readonly Model.Info[] }> = []
+      const editor: ProviderEditor = {
+        list: () => [],
+        get: () => undefined,
+        add: (input) => void added.push(input),
+        update: () => {},
+        remove: () => {},
+        models: { set: () => {}, update: () => {}, remove: () => {} },
+      }
+      const hook = () => Effect.succeed({ dispose: Effect.void })
+      const ctx = {
+        location: { directory },
+        storage: storage().domain,
+        permission: { assert: () => Effect.void },
+        provider: {
+          transform: (callback: (input: ProviderEditor) => void) => Effect.sync(() => void callback(editor)),
+          reload: () => Effect.void,
+        },
+        aisdk: { hook },
+        session: { hook },
+        event: { subscribe: () => Stream.empty },
+      } as unknown as Context
+
+      await Effect.runPromise(Effect.scoped(make.effect(ctx)))
+
+      expect(added).toHaveLength(1)
+      expect(added[0]?.models.map((model) => String(model.id))).toEqual(["gemini-4-neon"])
+      expect(added[0]?.models[0]?.variants.map((variant) => String(variant.id))).toEqual(["high", "low"])
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH
+      else process.env.PATH = previousPath
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
   it("is a defined plugin whose default export is the server entrypoint", () => {
     expect(make).toBe(AntigravityPlugin)
     expect(make.id).toBe("opencode.provider.antigravity")

@@ -18,6 +18,14 @@ function expandHome(path: string): string {
   return path;
 }
 
+/** The config directory selected by one model, or undefined for the default. */
+export function configDirForModel(settings: unknown): string | undefined {
+  if (!settings || typeof settings !== "object") return undefined;
+  const configDir = (settings as { configDir?: unknown }).configDir;
+  if (typeof configDir !== "string" || !configDir.trim()) return undefined;
+  return expandHome(configDir.trim());
+}
+
 /** The config directory mapped to this project, or undefined for the default. */
 export function configDirForDirectory(
   configDirs: unknown,

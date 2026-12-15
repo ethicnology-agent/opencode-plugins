@@ -12,7 +12,7 @@
 // Type-only: the v2 host loads a plain `{ id, setup }` object, so the plugin
 // needs none of OpenCode's runtime packages.
 import type { Model, Plugin, Provider } from "@opencode/plugin";
-import { configDirForDirectory } from "./config-dir.js";
+import { configDirForDirectory, configDirForModel } from "./config-dir.js";
 import {
   CONFIG_DIR_HEADER,
   DIRECTORY_HEADER,
@@ -254,8 +254,11 @@ export const ClaudeCodePlugin: Plugin.Plugin = {
         // listener in case it rebound since the provider was registered.
         await startProxy();
         request.baseURL = getClaudeProxyBaseUrl();
+        const info = (await ctx.model.list()).data.find(
+          (model) => model.providerID === PROVIDER_ID && model.id === request.model.id,
+        );
         const selected = resolveClaudeModelSelection(
-          request.model.id,
+          info?.modelID ?? request.model.id,
           request.model.variant,
         );
         request.headers[EFFORT_HEADER] = encodeClaudeModelSelection(selected);
@@ -268,7 +271,7 @@ export const ClaudeCodePlugin: Plugin.Plugin = {
           request.headers,
           directory,
           request.sessionID,
-          configDir,
+          configDirForModel(info?.settings) ?? configDir,
         );
       },
       { providerID: PROVIDER_ID },

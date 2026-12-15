@@ -3,6 +3,9 @@
  * Import failure is surfaced as unavailable — detect must not report ready.
  */
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
 import { buildClaudeCodeChildEnv } from "./auth-env.js";
 import { isClaudeEffort, type ClaudeEffort } from "./constants.js";
 import {
@@ -71,7 +74,43 @@ export async function loadClaudeAgentSdk(): Promise<SdkModule> {
 export async function forkClaudeSession(
   sessionId: string,
   upToMessageId: string,
+  configDir?: string,
 ): Promise<string> {
+  if (configDir) {
+    // The SDK's on-disk fork reads CLAUDE_CONFIG_DIR in its own process
+    // environment, not the query's env. Never change the shared server env.
+    const worker = new Worker(
+      `const { parentPort, workerData } = require("node:worker_threads");
+      import(workerData.sdk).then(async ({ forkSession }) => {
+        const { sessionId } = await forkSession(workerData.sessionId, {
+          upToMessageId: workerData.upToMessageId,
+        });
+        parentPort.postMessage(sessionId);
+      }).catch(() => parentPort.postMessage(null));`,
+      {
+        eval: true,
+        env: { ...buildClaudeCodeChildEnv(), CLAUDE_CONFIG_DIR: configDir },
+        workerData: {
+          sdk: pathToFileURL(createRequire(import.meta.url).resolve("@anthropic-ai/claude-agent-sdk")).href,
+          sessionId,
+          upToMessageId,
+        },
+      },
+    );
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        worker.once("message", (id: unknown) => {
+          if (typeof id === "string" && id) resolve(id);
+          else reject(new Error("Claude SDK could not fork the session in the selected profile"));
+        });
+        worker.once("error", reject);
+        worker.once("exit", () => reject(new Error("Claude session fork worker exited without a result")));
+      });
+    } finally {
+      await worker.terminate();
+    }
+  }
+
   const sdk = await loadClaudeAgentSdk();
   const result = await sdk.forkSession(sessionId, { upToMessageId });
   if (!result?.sessionId) throw new Error("forkSession returned no session id");

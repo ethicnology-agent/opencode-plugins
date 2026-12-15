@@ -103,6 +103,24 @@ CLAUDE_CONFIG_DIR=~/.claude-work claude auth login --claudeai
 { "plugins": [{ "package": "@openchamber/opencode-claude", "options": { "configDirs": { "~/work": "~/.claude-work" } } }] }
 ```
 
+**An account per agent.** To select the account with the agent rather than the project, give a custom `claude-code` model a `settings.configDir` and point the agent at that model. The alias still runs its canonical `modelID`; its `configDir` takes precedence over the project's `configDirs` mapping. Models without this setting keep the existing project or default account behavior:
+
+```json
+{
+  "providers": {
+    "claude-code": {
+      "models": {
+        "opus-work": {
+          "modelID": "claude-opus-5-5",
+          "settings": { "configDir": "~/.claude-work" }
+        }
+      }
+    }
+  },
+  "agents": { "claude-work": { "model": "claude-code/opus-work" } }
+}
+```
+
 **Compacting earlier.** On 1M models OpenCode compacts a chat near 850K tokens, and every step of a long chat re-reads all of it. To compact sooner, set `compactAt` in the plugin options; Claude still has its full window for a turn that runs over:
 
 ```json

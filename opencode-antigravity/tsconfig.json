@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@tsconfig/bun/tsconfig.json",
+  "compilerOptions": {
+    "types": ["bun", "node"],
+    "noUncheckedIndexedAccess": false,
+    "noUnusedLocals": true,
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}

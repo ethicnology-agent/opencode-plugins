@@ -1,0 +1,42 @@
+# Notice
+
+This package is a copy of the Google Antigravity provider from the OpenCode repository, repackaged as an external OpenCode plugin. The provider modules and their unit tests are copied substantially verbatim from that source, and are covered by the MIT license in `LICENSE`.
+
+## Source
+
+- Repository: https://github.com/anomalyco/opencode
+- Pull request: https://github.com/anomalyco/opencode/pull/65489 ("feat(core): add the Google Antigravity provider")
+- Revision copied: `5be1c8be77414d020d9ed753b8e4bd61ae5bfaea` (PR head at the time of copying)
+- Base revision of that PR: `2909c664d613ac96376d6712e7ecae053e96129e`
+- Author of the provider: `AKOrojo`
+- Upstream paths copied, relative to the repository root:
+  - `packages/core/src/plugin/provider/antigravity/index.ts`
+  - `packages/core/src/plugin/provider/antigravity/provider.ts`
+  - `packages/core/src/plugin/provider/antigravity/aisdk.ts`
+  - `packages/core/src/plugin/provider/antigravity/session-hooks.ts`
+  - `packages/core/src/plugin/provider/antigravity/antigravity/acp.ts`
+  - `packages/core/src/plugin/provider/antigravity/antigravity/acp-client.ts`
+  - `packages/core/src/plugin/provider/antigravity/antigravity/catalog.ts`
+  - `packages/core/src/plugin/provider/antigravity/antigravity/session.ts`
+  - `packages/core/src/plugin/provider/antigravity/language-model/antigravity-language-model.ts`
+  - `packages/core/test/plugin/provider-antigravity.test.ts`
+- Upstream documentation consulted for behaviour, not copied into the plugin:
+  `specs/v2/antigravity-provider.md` at the same revision.
+
+## Fixes carried in, with their own source
+
+Two correctness fixes that landed after the copied revision are included, adapted to the copied files:
+
+- Stream ordering (`d0774435f56b9fd3b91d83a1e83bf9fc0946f2b0`, by `GetsEclectic`, https://github.com/GetsEclectic/opencode/commit/d0774435f5): each run of text and reasoning between tool calls gets its own stream part, so OpenCode stores the turn in the order the agent produced it instead of folding every paragraph into the first text part.
+- Context windows (`2b36cf57bd8a547e624a74357fdd9a4c43452d0a`, by `GetsEclectic`, https://github.com/GetsEclectic/opencode/commit/2b36cf57bd8a): the model's window comes from the CLI's own `usage_update.size`, is remembered between starts, and otherwise borrows the limit of the same model in the provider catalog that defines it, rather than assuming 200k.
+
+## Local corrections after validation
+
+These changes are local to this plugin, not fixes copied from the upstream pull request:
+
+- Initial model discovery finishes before provider activation, so the selected model is routable on a cold-cache OpenCode invocation.
+- ACP `execute` permission requests use OpenCode's `shell` action rather than its former `bash` tool name. The complete `CommandLine` supplied by `agy` is the permission resource, taking precedence over locations and the legacy `command` field, with non-empty string arrays retained as a fallback.
+
+The permission mapping and resource behavior were verified against OpenCode 2.4.3 and `agy` 1.5.28; the regression tests also cover the legacy command shape.
+
+The side-request report on PR #65489 by `GetsEclectic` (2026-12-05, titles and compaction running without a transcript) was reviewed and deliberately not carried, because its fix forwards OpenCode's system prompt and the session transcript, which this plugin does not do. See `README.md` "Limits".
